@@ -1,33 +1,24 @@
 'use client';
 
 import { useState } from 'react';
+import { generateLeads, initPool } from '@/lib/storage';
 
 export default function GeneratePage() {
   const [generating, setGenerating] = useState(false);
   const [result, setResult] = useState<{ count: number } | null>(null);
   const [error, setError] = useState('');
 
-  async function handleGenerate() {
+  function handleGenerate() {
     setGenerating(true);
     setError('');
     setResult(null);
 
     try {
-      const res = await fetch('/api/leads/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: 'owner' }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Generation failed');
-      }
-
-      const data = await res.json();
-      setResult(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong');
+      initPool();
+      const count = generateLeads(20);
+      setResult({ count });
+    } catch {
+      setError('Something went wrong');
     } finally {
       setGenerating(false);
     }
@@ -41,7 +32,7 @@ export default function GeneratePage() {
       </p>
 
       {result && (
-        <div className="bg-green-50 border border-green-200 text-green-700 px-6 py-4 rounded-lg mb-6 animate-slide-up">
+        <div className="bg-green-50 border border-green-200 text-green-700 px-6 py-4 rounded-lg mb-6">
           <div className="text-3xl font-bold mb-1">{result.count}</div>
           <div className="text-sm">new leads generated!</div>
         </div>
@@ -64,10 +55,7 @@ export default function GeneratePage() {
 
       {result && (
         <div className="mt-6">
-          <a
-            href="/dashboard/leads"
-            className="text-teal-500 hover:text-teal-600 font-semibold"
-          >
+          <a href="/dashboard/leads" className="text-teal-500 hover:text-teal-600 font-semibold">
             View my leads →
           </a>
         </div>

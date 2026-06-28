@@ -1,48 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { getLeads, initPool } from '@/lib/storage';
 import { Lead } from '@/lib/types';
+
+const statusColors: Record<string, string> = {
+  new: 'bg-blue-100 text-blue-700',
+  contacted: 'bg-yellow-100 text-yellow-700',
+  booked: 'bg-green-100 text-green-700',
+  completed: 'bg-purple-100 text-purple-700',
+  paid: 'bg-gray-100 text-gray-700',
+};
 
 export default function DashboardPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ new: 0, active: 0, booked: 0 });
 
-  const fetchLeads = useCallback(async () => {
-    try {
-      const res = await fetch('/api/leads?userId=owner&limit=5');
-      const data = await res.json();
-      const all = data.leads || [];
-      setLeads(all);
-
-      const allRes = await fetch('/api/leads?userId=owner&limit=1000');
-      const allData = await allRes.json();
-      const allLeads = allData.leads || [];
-
-      setStats({
-        new: allLeads.filter((l: Lead) => l.status === 'new').length,
-        active: allLeads.filter((l: Lead) => !['completed', 'paid'].includes(l.status)).length,
-        booked: allLeads.filter((l: Lead) => l.status === 'booked').length,
-      });
-    } catch {
-      console.error('Failed to fetch leads');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchLeads();
-  }, [fetchLeads]);
-
-  const statusColors: Record<string, string> = {
-    new: 'bg-blue-100 text-blue-700',
-    contacted: 'bg-yellow-100 text-yellow-700',
-    booked: 'bg-green-100 text-green-700',
-    completed: 'bg-purple-100 text-purple-700',
-    paid: 'bg-gray-100 text-gray-700',
-  };
+    initPool();
+    const allLeads = getLeads();
+    setLeads(allLeads.slice(0, 5));
+    setStats({
+      new: allLeads.filter((l: Lead) => l.status === 'new').length,
+      active: allLeads.filter((l: Lead) => !['completed', 'paid'].includes(l.status)).length,
+      booked: allLeads.filter((l: Lead) => l.status === 'booked').length,
+    });
+  }, []);
 
   return (
     <div>
@@ -67,9 +51,9 @@ export default function DashboardPage() {
         ].map((stat) => (
           <div
             key={stat.label}
-            className={`bg-white rounded-lg shadow-sm border-l-4 ${stat.color} p-4 animate-slide-up`}
+            className={`bg-white rounded-lg shadow-sm border-l-4 ${stat.color} p-4`}
           >
-            <div className="text-2xl font-bold text-navy-500">{loading ? '...' : stat.value}</div>
+            <div className="text-2xl font-bold text-navy-500">{stat.value}</div>
             <div className="text-sm text-gray-500">{stat.label}</div>
           </div>
         ))}
@@ -84,9 +68,7 @@ export default function DashboardPage() {
           </Link>
         </div>
         <div className="divide-y divide-gray-100">
-          {loading ? (
-            <div className="p-8 text-center text-gray-400">Loading...</div>
-          ) : leads.length === 0 ? (
+          {leads.length === 0 ? (
             <div className="p-8 text-center text-gray-400">
               No leads yet. Generate some or add one manually.
             </div>
@@ -99,14 +81,14 @@ export default function DashboardPage() {
               >
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-navy-500 truncate">{lead.contact_name}</div>
-                  <div className="text-sm text-gray-500 truncate">{lead.issue || lead.industry || 'No issue listed'}</div>
+                  <div className="text-sm text-gray-500 truncate">{lead.issue || lead.industry}</div>
                 </div>
                 <div className="flex items-center gap-3 ml-4">
                   <span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[lead.status] || 'bg-gray-100'}`}>
                     {lead.status}
                   </span>
                   <span className="text-xs text-gray-400">
-                  {new Date(lead.created_at).toLocaleDateString()}
+                    {new Date(lead.created_at).toLocaleDateString()}
                   </span>
                 </div>
               </Link>

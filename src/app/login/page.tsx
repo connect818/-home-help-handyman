@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { initPool, setUser } from "@/lib/storage";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -9,6 +10,11 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    // Initialize the lead pool on first visit
+    initPool();
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,23 +26,11 @@ export default function LoginPage() {
     }
 
     setIsSubmitting(true);
-    try {
-      await fetch("/api/business", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          business_name: "Home Help Handyman",
-          email,
-          industry: "home_services",
-          subscription_tier: "pro",
-        }),
-      });
+    // Simple client-side auth - save email and redirect
+    setTimeout(() => {
+      setUser(email);
       router.push("/dashboard");
-    } catch {
-      router.push("/dashboard");
-    } finally {
-      setIsSubmitting(false);
-    }
+    }, 500);
   };
 
   return (

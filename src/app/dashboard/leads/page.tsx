@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { getLeads, initPool } from '@/lib/storage';
 import { Lead } from '@/lib/types';
 
 const statusColors: Record<string, string> = {
@@ -16,27 +17,17 @@ const statuses = ['', 'new', 'contacted', 'booked', 'completed', 'paid'];
 
 export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('');
 
-  const fetchLeads = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ userId: 'owner', limit: '100' });
-      if (filterStatus) params.set('status', filterStatus);
-      const res = await fetch(`/api/leads?${params}`);
-      const data = await res.json();
-      setLeads(data.leads || []);
-    } catch {
-      console.error('Failed to fetch leads');
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    initPool();
+    const all = getLeads();
+    if (filterStatus) {
+      setLeads(all.filter(l => l.status === filterStatus));
+    } else {
+      setLeads(all);
     }
   }, [filterStatus]);
-
-  useEffect(() => {
-    fetchLeads();
-  }, [fetchLeads]);
 
   return (
     <div>
@@ -71,9 +62,7 @@ export default function LeadsPage() {
 
       {/* Leads list */}
       <div className="bg-white rounded-lg shadow-sm">
-        {loading ? (
-          <div className="p-8 text-center text-gray-400">Loading...</div>
-        ) : leads.length === 0 ? (
+        {leads.length === 0 ? (
           <div className="p-8 text-center text-gray-400">
             No leads found. {filterStatus ? 'Try a different filter.' : 'Generate some leads or add one manually.'}
           </div>

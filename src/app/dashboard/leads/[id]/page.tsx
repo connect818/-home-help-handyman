@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { getLeadById, updateLead } from '@/lib/storage';
 import { Lead } from '@/lib/types';
 
 const statusColors: Record<string, string> = {
@@ -12,75 +14,41 @@ const statusColors: Record<string, string> = {
   paid: 'bg-gray-100 text-gray-700',
 };
 
-export default function LeadDetailPage({ params }: { params: { id: string } }) {
+export default function LeadDetailPage() {
+  const params = useParams();
   const [lead, setLead] = useState<Lead | null>(null);
   const [notes, setNotes] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
-  const fetchLead = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/leads/${params.id}`);
-      if (!res.ok) throw new Error('Not found');
-      const data = await res.json();
-      setLead(data);
-      setNotes(data.notes || '');
-    } catch {
-      setMessage('Lead not found');
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (params.id) {
+      const found = getLeadById(params.id as string);
+      if (found) {
+        setLead(found);
+        setNotes(found.notes || '');
+      }
     }
   }, [params.id]);
 
-  useEffect(() => {
-    fetchLead();
-  }, [fetchLead]);
-
-  async function updateStatus(newStatus: string) {
+  function updateStatus(newStatus: string) {
     if (!lead) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/leads/${lead.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      });
-      if (res.ok) {
-        setLead({ ...lead, status: newStatus as Lead['status'] });
-        setMessage(`Status updated to ${newStatus}`);
-      }
-    } catch {
-      setMessage('Failed to update status');
-    } finally {
-      setSaving(false);
+    const updated = updateLead(lead.id, { status: newStatus as Lead['status'] });
+    if (updated) {
+      setLead(updated);
+      setMessage(`Status updated to ${newStatus}`);
     }
   }
 
-  async function saveNotes() {
+  function saveNotes() {
     if (!lead) return;
-    setSaving(true);
-    try {
-      const res = await fetch(`/api/leads/${lead.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes }),
-      });
-      if (res.ok) {
-        setMessage('Notes saved');
-      }
-    } catch {
-      setMessage('Failed to save notes');
-    } finally {
-      setSaving(false);
+    const updated = updateLead(lead.id, { notes });
+    if (updated) {
+      setLead(updated);
+      setMessage('Notes saved');
     }
   }
 
   const statusSequence = ['new', 'contacted', 'booked', 'completed', 'paid'];
-
-  if (loading) {
-    return <div className="p-8 text-center text-gray-400">Loading...</div>;
-  }
 
   if (!lead) {
     return (
@@ -135,6 +103,10 @@ export default function LeadDetailPage({ params }: { params: { id: string } }) {
             <span>{lead.issue || 'Not specified'}</span>
           </div>
           <div className="flex items-center gap-2">
+            <span className="text-gray-400 w-20">🏭 Industry</span>
+            <span>{lead.industry}</span>
+          </div>
+          <div className="flex items-center gap-2">
             <span className="text-gray-400 w-20">📅 Date</span>
             <span>{new Date(lead.created_at).toLocaleDateString()}</span>
           </div>
@@ -170,7 +142,7 @@ export default function LeadDetailPage({ params }: { params: { id: string } }) {
                 <button
                   key={s}
                   onClick={() => updateStatus(s)}
-                  disabled={!isNext && !isCurrent || saving}
+                  disabled={!isNext && !isCurrent}
                   className={btnClass}
                 >
                   {s.charAt(0).toUpperCase() + s.slice(1)}
@@ -193,10 +165,9 @@ export default function LeadDetailPage({ params }: { params: { id: string } }) {
         />
         <button
           onClick={saveNotes}
-          disabled={saving}
           className="btn-primary text-sm px-4 py-2"
         >
-          {saving ? 'Saving...' : 'Save Notes'}
+          Save Notes
         </button>
       </div>
     </div>

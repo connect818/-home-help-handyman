@@ -1,59 +1,79 @@
-import db from './db';
 import { v4 as uuidv4 } from 'uuid';
+import { Industry, Source, Lead } from './types';
 
-const industries = ['Plumbing', 'Electrical', 'Painting', 'Carpentry', 'Gardening'];
-const sources = ['Community Board', 'Nextdoor', 'Facebook', 'Referral', 'Website'];
-const locations = ['Coventry', 'Kenilworth', 'Leamington Spa', 'Warwick', 'Nuneaton', 'Bedworth', 'Rugby', 'Solihull'];
-const firstNames = ['James', 'Mary', 'Robert', 'Patricia', 'John', 'Jennifer', 'Michael', 'Linda', 'William', 'Elizabeth'];
-const lastNames = ['Smith', 'Jones', 'Taylor', 'Brown', 'Williams', 'Wilson', 'Johnson', 'Davies', 'Robinson', 'Wright'];
+const firstNames = ['James','Mary','Robert','Patricia','John','Jennifer','Michael','Linda','William','Elizabeth','David','Susan','Richard','Jessica','Joseph','Sarah','Thomas','Karen','Charles','Lisa','Christopher','Margaret','Daniel','Betty','Matthew','Sandra','Anthony','Ashley','Mark','Dorothy'];
+const lastNames = ['Smith','Jones','Taylor','Brown','Williams','Wilson','Johnson','Davies','Robinson','Wright','Thompson','Evans','Walker','White','Roberts','Green','Hall','Wood','Jackson','Clarke','Patel','Khan','Ali','Singh','Begum','Hussain','Ahmed','Kaur','Grant','Mason'];
+const streets = ['High Street','Station Road','The Green','Park Lane','Church Street','Main Street','Oak Road','Mill Lane','New Road','School Lane','Victoria Road','London Road','Springfield Road','Kingsway','Queens Road','Sutton Lane','Maple Drive','Cedar Close','Elm Avenue','Willow Way'];
+
 const issues = [
-  'Leaking tap in kitchen', 
-  'Broken light switch in lounge', 
-  'Peeling paint on exterior wall', 
-  'Hinge broken on kitchen cabinet', 
-  'Overgrown backyard needs clearing', 
-  'Toilet not flushing correctly',
-  'Flickering lights in hallway', 
-  'Decking needs cleaning and staining', 
-  'Guttering blocked with leaves',
-  'Fence panel blown down in storm',
-  'New shelf needs installing',
-  'Radiator not heating up',
-  'Door lock sticking',
-  'Tiling repair in bathroom'
+  'Leaking tap in kitchen', 'Broken light switch', 'Peeling paint on exterior wall',
+  'Hinge broken on kitchen cabinet', 'Overgrown garden needs clearing', 'Toilet not flushing',
+  'Flickering lights in hallway', 'Decking needs cleaning and staining', 'Guttering blocked',
+  'Fence panel blown down', 'New shelf needs installing', 'Radiator not heating up',
+  'Door lock sticking', 'Tiling repair in bathroom', 'Water pressure low in shower',
+  'Sink drain blocked', 'Wall socket not working', 'Shed door hinge broken',
+  'Garden tap leaking', 'Loose roof tile', 'Plaster crack in ceiling',
+  'Wardrobe door misaligned', 'Extractor fan not working', 'Cracked window seal',
+  'Patio slab uneven', 'Garden fence rotting', 'Bath sealant needs replacing',
+  'Smoke alarm beeping', 'Door frame damaged', 'Dripping shower head'
 ];
 
-export function seedLeadPool() {
-  const count = db.prepare('SELECT COUNT(*) as count FROM lead_pool').get() as { count: number };
-  
-  if (count.count > 0) return;
+const industries: Industry[] = ['Plumbing', 'Electrical', 'Painting', 'Carpentry', 'Gardening'];
+const sources: Source[] = ['Facebook', 'Nextdoor', 'Google Search', 'Referral', 'Recommendation'];
 
-  console.log('Seeding handyman lead pool...');
-  const stmt = db.prepare(`
-    INSERT INTO lead_pool (id, contact_name, phone, email, industry, source, address, issue, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+// Coventry-area postcodes
+const postcodes = ['CV1 2','CV1 3','CV1 4','CV2 1','CV2 2','CV3 1','CV3 2','CV3 3','CV4 7','CV4 8','CV5 6','CV5 7','CV6 1','CV6 2','CV6 3','CV7 8','CV7 9'];
 
-  for (let i = 0; i < 100; i++) {
-    const industry = industries[Math.floor(Math.random() * industries.length)];
-    const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
-    const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
-    const location = locations[Math.floor(Math.random() * locations.length)];
-    const issue = issues[Math.floor(Math.random() * issues.length)];
-    const source = sources[Math.floor(Math.random() * sources.length)];
-    const address = `${Math.floor(Math.random() * 150) + 1} High Street, ${location}`;
-    
-    stmt.run(
-      uuidv4(),
-      `${firstName} ${lastName}`,
-      `07${Math.floor(100000000 + Math.random() * 900000000)}`,
-      `${firstName.toLowerCase()}.${lastName.toLowerCase()}${i}@example.co.uk`,
+function randomItem<T>(arr: T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function generatePhone(): string {
+  return `07${Math.floor(100000000 + Math.random() * 900000000)}`;
+}
+
+function generateEmail(firstName: string, lastName: string): string {
+  const domains = ['gmail.com', 'yahoo.co.uk', 'hotmail.com', 'outlook.com', 'btinternet.com'];
+  return `${firstName.toLowerCase()}.${lastName.toLowerCase()}@${randomItem(domains)}`;
+}
+
+function generateAddress(): string {
+  const number = Math.floor(Math.random() * 200) + 1;
+  const street = randomItem(streets);
+  const postcode = randomItem(postcodes);
+  return `${number} ${street}, Coventry ${postcode}`;
+}
+
+export function generateLeadPool(): Lead[] {
+  const pool: Lead[] = [];
+  const usedCombos = new Set<string>();
+
+  for (let i = 0; i < 110; i++) {
+    let firstName: string, lastName: string, combo: string;
+    do {
+      firstName = randomItem(firstNames);
+      lastName = randomItem(lastNames);
+      combo = `${firstName}-${lastName}`;
+    } while (usedCombos.has(combo));
+    usedCombos.add(combo);
+
+    const industry = randomItem(industries);
+    const source = randomItem(sources);
+
+    pool.push({
+      id: uuidv4(),
+      contact_name: `${firstName} ${lastName}`,
+      phone: generatePhone(),
+      email: generateEmail(firstName, lastName),
+      address: generateAddress(),
+      issue: randomItem(issues),
       industry,
       source,
-      address,
-      issue,
-      new Date().toISOString()
-    );
+      status: 'new',
+      notes: '',
+      created_at: new Date().toISOString(),
+    });
   }
-  console.log('Handyman lead pool seeded.');
+
+  return pool;
 }
